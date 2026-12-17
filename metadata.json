@@ -1,0 +1,6 @@
+{
+  "name": "LUXORA — Cinematic Luxury Estate Experience",
+  "description": "A photorealistic architectural 3D estate showcase with scroll-driven cinematic camera choreography for LUXORA, crafted by ZEVAR.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
