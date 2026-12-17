@@ -51,7 +51,7 @@ export function PhotorealStage({
     let visualProgress = clamp01(scrollStateRef.current.targetProgress);
     let lastTime = performance.now();
 
-    const updateLayers = (now: number) => {
+    const updateStage = (now: number) => {
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
       lastTime = now;
 
@@ -72,11 +72,12 @@ export function PhotorealStage({
         scrollStateRef.current.progress = visualProgress;
       }
 
-      // Synchronize mansion video with scroll position.
+      // Scroll-controlled video playback through frame seeking.
       const video = videoRef.current;
 
       if (
         videoReady &&
+        !videoFailed &&
         video &&
         Number.isFinite(video.duration) &&
         video.duration > 0
@@ -88,9 +89,11 @@ export function PhotorealStage({
         }
       }
 
-      // Keep original image experience as fallback if video fails.
+      // Keep the original image experience visible until the video is ready.
+      const showImages = !videoReady || videoFailed;
+
       if (
-        videoFailed &&
+        showImages &&
         (Math.abs(visualProgress - lastAppliedProgress) > 0.00025 ||
           lastAppliedProgress < 0)
       ) {
@@ -116,10 +119,10 @@ export function PhotorealStage({
         }
       }
 
-      rafId = window.requestAnimationFrame(updateLayers);
+      rafId = window.requestAnimationFrame(updateStage);
     };
 
-    rafId = window.requestAnimationFrame(updateLayers);
+    rafId = window.requestAnimationFrame(updateStage);
 
     return () => window.cancelAnimationFrame(rafId);
   }, [
@@ -130,69 +133,68 @@ export function PhotorealStage({
     videoFailed,
   ]);
 
+  const showImages = !videoReady || videoFailed;
+
   return (
     <div
       data-testid="photoreal-architectural-stage"
       className="absolute inset-0 z-10 overflow-hidden bg-[#0B0C0E]"
     >
-      {/* Original image chapters remain available as fallback */}
-      {CAMERA_KEYFRAMES.map((kf, idx) => {
-        const hasFailed = Boolean(failedImages[kf.id]);
+      {/* Original cinematic image chapters and fallback */}
+      {showImages &&
+        CAMERA_KEYFRAMES.map((kf, idx) => {
+          const hasFailed = Boolean(failedImages[kf.id]);
 
-        return (
-          <div
-            key={kf.id}
-            ref={(el) => {
-              layerRefs.current[idx] = el;
-            }}
-            style={{
-              opacity: videoFailed ? (idx === 0 ? 1 : 0) : 0,
-              visibility: videoFailed
-                ? idx === 0
-                  ? 'visible'
-                  : 'hidden'
-                : 'hidden',
-            }}
-            className="absolute inset-0 w-full h-full"
-          >
-            {!hasFailed ? (
-              <img
-                ref={(el) => {
-                  imgRefs.current[idx] = el;
-                }}
-                src={kf.imageSrc}
-                alt={`${kf.title} — ${kf.subtitle}`}
-                referrerPolicy="no-referrer"
-                decoding="async"
-                loading={idx < 3 ? 'eager' : 'lazy'}
-                onError={() =>
-                  setFailedImages((prev) => ({
-                    ...prev,
-                    [kf.id]: true,
-                  }))
-                }
-                style={{
-                  objectPosition: isMobilePortrait
-                    ? kf.focalPointMobile
-                    : '50% 50%',
-                  transform: reducedMotion
-                    ? 'translate3d(0, 0, 0) scale3d(1, 1, 1)'
-                    : `translate3d(${kf.motion.panXFrom}%, ${kf.motion.panYFrom}%, 0) scale3d(${kf.motion.scaleFrom}, ${kf.motion.scaleFrom}, 1)`,
-                }}
-                className="w-full h-full object-cover"
-              />
-            ) : (
-              <div className="w-full h-full bg-[#0B0C0E] flex items-center justify-center p-10">
-                <span className="font-editorial text-2xl text-[#F4EFE6]/70">
-                  {kf.title}
-                </span>
-              </div>
-            )}
-          </div>
-        );
-      })}
+          return (
+            <div
+              key={kf.id}
+              ref={(el) => {
+                layerRefs.current[idx] = el;
+              }}
+              style={{
+                opacity: idx === 0 ? 1 : 0,
+                visibility: idx === 0 ? 'visible' : 'hidden',
+              }}
+              className="absolute inset-0 w-full h-full"
+            >
+              {!hasFailed ? (
+                <img
+                  ref={(el) => {
+                    imgRefs.current[idx] = el;
+                  }}
+                  src={kf.imageSrc}
+                  alt={`${kf.title} — ${kf.subtitle}`}
+                  referrerPolicy="no-referrer"
+                  decoding="async"
+                  loading={idx < 3 ? 'eager' : 'lazy'}
+                  onError={() =>
+                    setFailedImages((prev) => ({
+                      ...prev,
+                      [kf.id]: true,
+                    }))
+                  }
+                  style={{
+                    objectPosition: isMobilePortrait
+                      ? kf.focalPointMobile
+                      : '50% 50%',
+                    transform: reducedMotion
+                      ? 'translate3d(0, 0, 0) scale3d(1, 1, 1)'
+                      : `translate3d(${kf.motion.panXFrom}%, ${kf.motion.panYFrom}%, 0) scale3d(${kf.motion.scaleFrom}, ${kf.motion.scaleFrom}, 1)`,
+                  }}
+                  className="w-full h-full object-cover will-change-transform select-none"
+                />
+              ) : (
+                <div className="w-full h-full bg-gradient-to-br from-[#0E1525] via-[#14171F] to-[#0B0C0E] flex items-center justify-center p-10">
+                  <span className="font-editorial text-2xl text-[#F4EFE6]/70">
+                    {kf.title}
+                  </span>
+                </div>
+              )}
+            </div>
+          );
+        })}
 
-      {/* Scroll-controlled cinematic mansion video */}
+      {/* Mansion video controlled by page scrolling */}
       {!videoFailed && (
         <video
           ref={videoRef}
